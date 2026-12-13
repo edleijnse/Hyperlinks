@@ -34,6 +34,7 @@ window.showAnswering = function() {
 
 (function(){
     var input = document.getElementById('image_file');
+    var fileNameDisplay = document.getElementById('image_file_name');
     var wrapper = document.getElementById('imagePreviewWrapper');
     var img = document.getElementById('imagePreview');
     var note = document.getElementById('imagePreviewNote');
@@ -143,6 +144,7 @@ window.showAnswering = function() {
     if (input) {
         input.addEventListener('change', function(){
             var file = input.files[0];
+            if (fileNameDisplay) fileNameDisplay.textContent = file ? file.name : 'No file chosen';
             showPreview(file);
         });
     }

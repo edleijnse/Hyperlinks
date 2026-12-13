@@ -173,7 +173,7 @@ $selected_model = $_POST['model_choice_chosen'] ?? $_SESSION['model_choice'] ?? 
 
     <form method="post" enctype="multipart/form-data">
         <div class="controls-section">
-            <span class="section-title">chat GPT6-Astra</span>
+            <span class="section-title">chat</span>
             <?php displayModelChoices(); ?>
             
             <?php $display_text = getDisplayText(); ?>
@@ -184,7 +184,11 @@ $selected_model = $_POST['model_choice_chosen'] ?? $_SESSION['model_choice'] ?? 
 
         <div class="controls-section">
             <span class="section-title">Attach image (optional):</span>
-            <input type="file" name="image_file" id="image_file" accept="image/*">
+            <div class="file-picker">
+                <input type="file" name="image_file" id="image_file" accept="image/*" class="file-input-visually-hidden" aria-describedby="image_file_name">
+                <label for="image_file" class="file-picker-button">Choose File</label>
+                <span id="image_file_name" aria-live="polite">No file chosen</span>
+            </div>
             <div id="imagePreviewWrapper" class="mt-2 hidden">
                 <img id="imagePreview" alt="Selected image preview">
                 <div id="imagePreviewNote" class="preview-note"></div>
