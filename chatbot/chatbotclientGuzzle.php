@@ -99,7 +99,6 @@ function handleImageUpload(): ?string {
 function processUserInput($input_text): void {
     $openai_data = init_openai();
     $client = $openai_data[1];
-    $selected_model = $_SESSION['model_choice'] ?? 'gpt-6-astra';
     $content_history = &$_SESSION['content_history'];
 
     $generate_image = isset($_POST['generate_image']);
@@ -113,14 +112,13 @@ function processUserInput($input_text): void {
 
     if ($generate_image) {
         // Image generation is a complete operation. Do not follow it with a
-        // Chat Completions request, which may not be permitted for this key.
+        // chat request, which may not be permitted for this key.
         $mycompletion = $image_url
             ? "ANSWER: [GENERATED_IMAGE: " . $image_url . "]"
             : "ANSWER: Image generation failed. Check the server error log.";
     } else {
-        $mycompletion = "ANSWER: " . get_openai_response_for_model(
+        $mycompletion = "ANSWER: " . get_astra_chat_response(
             $input_text,
-            $selected_model,
             $client,
             $content_history,
             $image_data_url
@@ -138,10 +136,6 @@ $flash_error = detectUploadErrors();
 $answeringOnLoad = ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_button']));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (isset($_POST['model_choice_chosen'])) {
-        $_SESSION['model_choice'] = $_POST['model_choice_chosen'];
-    }
-
     if (isset($_POST['submit_button']) && (!empty($_POST['input_text']) || (isset($_FILES['image_file']) && isset($_FILES['image_file']['error']) && $_FILES['image_file']['error'] === UPLOAD_ERR_OK))) {
         processUserInput($_POST['input_text'] ?? '');
     }
@@ -151,7 +145,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$selected_model = $_POST['model_choice_chosen'] ?? $_SESSION['model_choice'] ?? 'gpt-6-astra';
 ?>
 
     <!DOCTYPE html>
@@ -174,7 +167,6 @@ $selected_model = $_POST['model_choice_chosen'] ?? $_SESSION['model_choice'] ?? 
     <form method="post" enctype="multipart/form-data">
         <div class="controls-section">
             <span class="section-title">chat</span>
-            <?php displayModelChoices(); ?>
             
             <?php $display_text = getDisplayText(); ?>
             <div class="input-container">
@@ -193,6 +185,13 @@ $selected_model = $_POST['model_choice_chosen'] ?? $_SESSION['model_choice'] ?? 
                 <img id="imagePreview" alt="Selected image preview">
                 <div id="imagePreviewNote" class="preview-note"></div>
             </div>
+        </div>
+
+        <div style="margin-top: 10px;">
+            <label class="large-font">
+                <input type="checkbox" name="generate_image" id="generate_image" class="large-font">
+                Generate an image
+            </label>
         </div>
 
         <div class="controls-section">
@@ -308,12 +307,6 @@ $selected_model = $_POST['model_choice_chosen'] ?? $_SESSION['model_choice'] ?? 
         });
     </script>
     <?php endif; ?>
-    <div style="margin-top: 10px;">
-        <label class="large-font">
-            <input type="checkbox" name="generate_image" id="generate_image" class="large-font">
-            Generate an image
-        </label>
-    </div>
     <button id="scrollToTop" onclick="scrollToTop()">Top</button>
     </body>
 
@@ -321,30 +314,44 @@ $selected_model = $_POST['model_choice_chosen'] ?? $_SESSION['model_choice'] ?? 
 
 <?php
 
-function displayModelChoices(): void
+function get_astra_chat_response($input_text, Client $client, array $history, $image_data_url)
 {
-    // Check POST first, then fallback to SESSION, then default value
-    $selected_model = $_POST['model_choice_chosen'] ?? $_SESSION['model_choice'] ?? 'gpt-6-astra';
-    // Store the selected model in session
-    $_SESSION['model_choice'] = $selected_model;
-
-    $checked = ($selected_model === 'gpt-6-astra') ? 'checked' : '';
-    if (!$checked) {
-        $checked = 'checked';
+    $input = prepare_messages($input_text, $history);
+    if ($image_data_url) {
+        $input[count($input) - 1]['content'] = [
+            ['type' => 'input_text', 'text' => $input_text],
+            ['type' => 'input_image', 'image_url' => $image_data_url],
+        ];
     }
 
-    echo <<<HTML
-    <input type="hidden" name="model_choice_chosen" value="gpt-6-astra">
-HTML;
-}
-
-function generateRadioOption($id, $label, $selected_model): string
-{
-    $checked = $selected_model === $id ? 'checked' : '';
-    return <<<HTML
-    <input type="radio" id="$id" name="model_choice_chosen" value="$id" $checked class="large-font">
-    <label for="$id" class="large-font">$label</label><br>
-HTML;
+    try {
+        $response = $client->post('/v1/responses', ['json' => [
+            'model' => 'gpt-6.3-astra',
+            'input' => $input,
+            'reasoning' => ['effort' => 'low'],
+            'store' => false,
+        ]]);
+        $data = json_decode((string) $response->getBody(), true, 512, JSON_THROW_ON_ERROR);
+        $parts = [];
+        foreach ($data['output'] ?? [] as $item) {
+            if ($item['type'] !== 'message') {
+                continue;
+            }
+            foreach ($item['content'] as $part) {
+                if ($part['type'] === 'output_text') {
+                    $parts[] = $part['text'];
+                } elseif ($part['type'] === 'refusal') {
+                    $parts[] = $part['refusal'];
+                }
+            }
+        }
+        if ($parts) {
+            return implode("\n", $parts);
+        }
+    } catch (Exception $e) {
+        error_log('OpenAI Responses request failed with code ' . $e->getCode());
+    }
+    return 'No answer received. Please try again.';
 }
 
 function getDisplayText(): string
