@@ -168,12 +168,15 @@ function prepare_messages($input_text, array $content_history, $image_data_url =
  * @param string $prompt
  * @param Client $client
  * @param string $model
+ * @param string|null $error User-facing explanation on failure
  * @return string|null A browser-accessible URL for the generated image
  */
-function generate_openai_image($prompt, Client $client, $model = 'gpt-image-2')
+function generate_openai_image($prompt, Client $client, $model = 'gpt-image-2', &$error = null)
 {
+    $error = null;
     $prompt = trim((string)$prompt);
     if ($prompt === '') {
+        $error = 'Please describe the image you want to generate.';
         error_log('OpenAI image generation skipped: the prompt is empty.');
         return null;
     }
@@ -186,12 +189,32 @@ function generate_openai_image($prompt, Client $client, $model = 'gpt-image-2')
         'output_format' => 'png',
     ];
 
+    $reason = 'Image generation failed. Please try again later.';
     try {
         $response = $client->post('/v1/images/generations', [
             'json' => $requestBody,
+            'http_errors' => false,
             // Image generation can legitimately take longer than chat requests.
             'timeout' => 180,
         ]);
+        $status = $response->getStatusCode();
+        if ($status >= 400) {
+            $body = (string)$response->getBody();
+            $code = json_decode($body, true)['error']['code'] ?? null;
+            if (in_array($code, ['content_policy_violation', 'moderation_blocked'], true)) {
+                $reason = 'The image service rejected this prompt for safety reasons. Try rephrasing it.';
+            } elseif (in_array($status, [408, 504], true)) {
+                $reason = 'Image generation took too long. Please try again.';
+            } elseif (in_array($status, [401, 403], true) || $code === 'insufficient_quota') {
+                $reason = 'Image generation is unavailable for this account. Contact the administrator.';
+            } elseif ($status === 429) {
+                $reason = 'Too many image requests. Wait a moment and try again.';
+            } elseif ($status >= 500) {
+                $reason = 'The image service is temporarily unavailable. Please try again later.';
+            }
+            throw new RuntimeException("HTTP $status: " . substr($body, 0, 1024));
+        }
+        $reason = 'The image service did not return a usable image. Please try again.';
         $responseBody = json_decode(
             $response->getBody()->getContents(),
             true,
@@ -218,6 +241,7 @@ function generate_openai_image($prompt, Client $client, $model = 'gpt-image-2')
             throw new RuntimeException('The generated image is empty.');
         }
         if (strlen($imageBytes) > 25 * 1024 * 1024) {
+            $reason = 'The generated image exceeds the 25 MB storage limit.';
             throw new RuntimeException('The generated image exceeds the 25 MB storage limit.');
         }
 
@@ -232,14 +256,15 @@ function generate_openai_image($prompt, Client $client, $model = 'gpt-image-2')
             throw new RuntimeException('The API response is not a supported image format.');
         }
 
+        $reason = 'The image was generated, but the server could not save it. Contact the administrator.';
         $directory = __DIR__ . DIRECTORY_SEPARATOR . 'generated_images';
-        if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)) {
+        if (!is_dir($directory) && !@mkdir($directory, 0755, true) && !is_dir($directory)) {
             throw new RuntimeException('Unable to create the generated image directory.');
         }
 
         $filename = bin2hex(random_bytes(16)) . '.' . $extension;
         $path = $directory . DIRECTORY_SEPARATOR . $filename;
-        if (file_put_contents($path, $imageBytes, LOCK_EX) === false) {
+        if (@file_put_contents($path, $imageBytes, LOCK_EX) !== strlen($imageBytes)) {
             throw new RuntimeException('Unable to save the generated image.');
         }
 
@@ -251,6 +276,12 @@ function generate_openai_image($prompt, Client $client, $model = 'gpt-image-2')
         return $scriptDirectory . '/generated_images/' . rawurlencode($filename);
     } catch (Throwable $e) {
         error_log('OpenAI image generation failed: ' . $e->getMessage());
+        $error = $reason;
+        if ($e instanceof GuzzleHttp\Exception\ConnectException || $e instanceof GuzzleHttp\Exception\RequestException) {
+            $error = ($e->getHandlerContext()['errno'] ?? null) === 28
+                ? 'Image generation took too long. Please try again.'
+                : 'Could not reach the image service. Please try again later.';
+        }
         return null;
     }
 }

@@ -103,8 +103,8 @@ function processUserInput($input_text): void {
 
     $generate_image = isset($_POST['generate_image']);
     $image_url = null;
-    if ($generate_image && !empty($input_text)) {
-        $image_url = generate_openai_image($input_text, $client);
+    if ($generate_image) {
+        $image_url = generate_openai_image($input_text, $client, error: $image_error);
     }
 
     $image_data_url = handleImageUpload();
@@ -115,7 +115,7 @@ function processUserInput($input_text): void {
         // chat request, which may not be permitted for this key.
         $mycompletion = $image_url
             ? "ANSWER: [GENERATED_IMAGE: " . $image_url . "]"
-            : "ANSWER: Image generation failed. Check the server error log.";
+            : "ANSWER: " . $image_error;
     } else {
         $mycompletion = "ANSWER: " . get_astra_chat_response(
             $input_text,
