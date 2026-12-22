@@ -95,7 +95,7 @@ class QREps extends QROutputAbstract{
 			// CMYK
 			? '%f %f %f %f C'
 			// RGB
-			:'%f %f %f R';
+			: '%f %f %f R';
 
 		return sprintf($format, ...$values);
 	}
@@ -103,7 +103,7 @@ class QREps extends QROutputAbstract{
 	/**
 	 * @inheritDoc
 	 */
-	public function dump(string $file = null):string{
+	public function dump(?string $file = null):string{
 		[$width, $height] = $this->getOutputDimensions();
 
 		$eps = [
@@ -130,11 +130,12 @@ class QREps extends QROutputAbstract{
 		}
 
 		// create the path elements
+		/** @phan-suppress-next-line PhanDeprecatedFunction */
 		$paths = $this->collectModules(fn(int $x, int $y, int $M_TYPE):string => $this->module($x, $y, $M_TYPE));
 
 		foreach($paths as $M_TYPE => $path){
 
-			if(empty($path)){
+			if($path === []){
 				continue;
 			}
 

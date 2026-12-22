@@ -188,7 +188,7 @@ abstract class QROutputAbstract implements QROutputInterface{
 	/**
 	 * Returns a base64 data URI for the given string and mime type
 	 */
-	protected function toBase64DataURI(string $data, string $mime = null):string{
+	protected function toBase64DataURI(string $data, ?string $mime = null):string{
 		return sprintf('data:%s;base64,%s', ($mime ?? $this::MIME_TYPE), base64_encode($data));
 	}
 
@@ -200,7 +200,7 @@ abstract class QROutputAbstract implements QROutputInterface{
 	 *
 	 * @throws \chillerlan\QRCode\Output\QRCodeOutputException
 	 */
-	protected function saveToFile(string $data, string $file = null):void{
+	protected function saveToFile(string $data, ?string $file = null):void{
 
 		if($file === null){
 			return;
@@ -225,6 +225,10 @@ abstract class QROutputAbstract implements QROutputInterface{
 	 *   $y            - current row
 	 *   $M_TYPE       - field value
 	 *   $M_TYPE_LAYER - (possibly modified) field value that acts as layer id
+	 *
+	 * @deprecated 5.0.5 The parameter $transform will be removed in the next major version
+	 *                   in favor of a concrete method QROutputAbstract::moduleTransform()
+	 * @see \chillerlan\QRCode\Output\QROutputAbstract::moduleTransform()
 	 */
 	protected function collectModules(Closure $transform):array{
 		$paths = [];
@@ -256,6 +260,24 @@ abstract class QROutputAbstract implements QROutputInterface{
 		ksort($paths);
 
 		return $paths;
+	}
+
+	/**
+	 * The transform callback for the module collector
+	 *
+	 *   $x            - current column
+	 *   $y            - current row
+	 *   $M_TYPE       - field value
+	 *   $M_TYPE_LAYER - (possibly modified) field value that acts as layer id ($paths array key)
+	 *
+	 * This method should return a value suitable for the current output class.
+	 * It must return `null` for an empty value.
+	 *
+	 * @see \chillerlan\QRCode\Output\QROutputAbstract::collectModules()
+	 * @return mixed|null
+	 */
+	protected function moduleTransform(int $x, int $y, int $M_TYPE, int $M_TYPE_LAYER){
+		return null;
 	}
 
 }

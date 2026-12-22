@@ -38,6 +38,9 @@
       <path value="$PROJECT_DIR$/dockerlocalwebserver/vendor/chillerlan/php-qrcode" />
       <path value="$PROJECT_DIR$/dockerlocalwebserver/vendor/chillerlan/php-settings-container" />
       <path value="$PROJECT_DIR$/dockerlocalwebserver/vendor/guzzlehttp/promises" />
+      <path value="$PROJECT_DIR$/chatbot/vendor/symfony/polyfill-mbstring" />
+      <path value="$PROJECT_DIR$/chatbot/vendor/smalot/pdfparser" />
+      <path value="$PROJECT_DIR$/chatbot/vendor/symfony/polyfill-php80" />
     </include_path>
   </component>
   <component name="PhpProjectServersManager">
@@ -47,9 +50,10 @@
           <mapping local-root="$PROJECT_DIR$/chatbot" remote-root="/var/www/html/chatbot" />
         </path_mappings>
       </server>
+      <server host="localhost" id="3f1c5a62-7d41-4c0e-9f2a-1a0b7c5d9e10" name="localhost" port="8765" />
     </servers>
   </component>
-  <component name="PhpProjectSharedConfiguration" php_language_level="8.1" />
+  <component name="PhpProjectSharedConfiguration" php_language_level="8.6" />
   <component name="PhpStan">
     <PhpStan_settings>
       <phpstan_by_interpreter asDefaultInterpreter="true" interpreter_id="9bd46caf-f846-487b-984a-ff9e020cdc84" timeout="60000" />
