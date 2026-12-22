@@ -16,6 +16,7 @@ You need PHP 8.x with sessions and cURL enabled, Composer, and an OpenAI API key
    composer require guzzlehttp/guzzle
    php -S localhost:8000
    ```
+   Remark Ed Leijnse: I have to start with localhost:8765 in stead of 8000. This starts a local web server on port 8000. You can access the chatbot by opening [http://localhost:8000/chatbotclientGuzzle.php](http://localhost:8000/chatbotclientGuzzle.php) in your browser.
 
 3. Open [the chatbot](http://localhost:8000/chatbotclientGuzzle.php) in your browser.
 
