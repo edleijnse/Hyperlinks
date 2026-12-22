@@ -18,6 +18,7 @@
       <excludeFolder url="file://$MODULE_DIR$/dockerlocalwebserver/vendor/ralouphie/getallheaders" />
       <excludeFolder url="file://$MODULE_DIR$/dockerlocalwebserver/vendor/symfony/deprecation-contracts" />
       <excludeFolder url="file://$MODULE_DIR$/chatbot/vendor/symfony/polyfill-php80" />
+      <excludeFolder url="file://$MODULE_DIR$/.idea/dataSources" />
     </content>
     <orderEntry type="inheritedJdk" />
     <orderEntry type="sourceFolder" forTests="false" />
