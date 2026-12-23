@@ -3,6 +3,51 @@
 use GuzzleHttp\Client;
 
 /**
+ * Timeout in seconds for a single OpenAI HTTP request.
+ * Can be overridden with the OPENAI_TIMEOUT environment variable.
+ *
+ * @return int
+ */
+function openai_timeout()
+{
+    $timeout = (int)(getenv('OPENAI_TIMEOUT') ?: 120);
+
+    return $timeout > 0 ? $timeout : 120;
+}
+
+/**
+ * Connect timeout in seconds for the OpenAI HTTP client.
+ *
+ * @return int
+ */
+function openai_connect_timeout()
+{
+    $timeout = (int)(getenv('OPENAI_CONNECT_TIMEOUT') ?: 15);
+
+    return $timeout > 0 ? $timeout : 15;
+}
+
+/**
+ * Make sure PHP allows the script to run longer than the Guzzle timeout,
+ * otherwise PHP kills the script in the middle of curl_exec().
+ *
+ * @param int|null $seconds
+ * @return void
+ */
+function ensure_php_time_limit($seconds = null)
+{
+    if ($seconds === null) {
+        // Always give PHP more time than the HTTP call may take
+        $seconds = openai_timeout() + 60;
+    }
+
+    @ini_set('max_execution_time', (string)$seconds);
+    if (function_exists('set_time_limit')) {
+        @set_time_limit($seconds);
+    }
+}
+
+/**
  * Initialize the OpenAI client.
  *
  * @return array [$choice, $client]
@@ -38,6 +83,9 @@ function get_api_key()
  */
 function create_client($api_key)
 {
+    // The HTTP call may take longer than the default PHP limit of 30s
+    ensure_php_time_limit();
+
     // Allow optional environment toggles for troubleshooting TLS/HTTP2 issues
     $forceHttp11 = getenv('OPENAI_FORCE_HTTP1_1') ?: '1'; // default on
     $disableCompression = getenv('OPENAI_DISABLE_COMPRESSION') ?: '1'; // default on
@@ -57,9 +105,9 @@ function create_client($api_key)
     $config = [
         'base_uri' => 'https://api.openai.com',
         'headers' => $headers,
-        // Conservative timeouts
-        'timeout' => 60,
-        'connect_timeout' => 15,
+        // Timeouts (keep them below the PHP max_execution_time, see ensure_php_time_limit())
+        'timeout' => openai_timeout(),
+        'connect_timeout' => openai_connect_timeout(),
         // Ensure errors throw exceptions so we can retry selectively
         'http_errors' => true,
     ];

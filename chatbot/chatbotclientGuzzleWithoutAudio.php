@@ -3,6 +3,9 @@ session_start();
 require 'vendor/autoload.php';
 require 'openai_functions.php';
 
+// Allow long running OpenAI requests (PHP default is 30s)
+ensure_php_time_limit();
+
 use GuzzleHttp\Client;
 
 // Ensure session history array exists early in the request lifecycle
